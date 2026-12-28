@@ -60,31 +60,18 @@ CREATE TABLE menu_items (
 -- One customer can have multiple orders.
 -- ON DELETE RESTRICT protects existing order history.
 -- =========================================================
-
 CREATE TABLE orders (
     order_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    customer_id BIGINT NOT NULL,
+    customer_id BIGINT NOT NULL
+        REFERENCES customers(customer_id)
+        ON DELETE RESTRICT,
 
     order_date TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
-        CHECK (
-            status IN (
-                'pending',
-                'preparing',
-                'completed',
-                'cancelled'
-            )
-        ),
-
-    CONSTRAINT fk_orders_customer
-        FOREIGN KEY (customer_id)
-        REFERENCES customers(customer_id)
-        ON DELETE RESTRICT
+        CHECK (status IN ('pending', 'preparing', 'completed', 'cancelled'))
 );
-
-
 -- =========================================================
 -- 4. ORDER ITEMS
 -- Junction table connecting orders and menu_items.
@@ -98,9 +85,13 @@ CREATE TABLE orders (
 CREATE TABLE order_items (
     order_item_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    order_id BIGINT NOT NULL,
+    order_id BIGINT NOT NULL
+        REFERENCES orders(order_id)
+        ON DELETE RESTRICT,
 
-    menu_item_id BIGINT NOT NULL,
+    menu_item_id BIGINT NOT NULL
+        REFERENCES menu_items(menu_item_id)
+        ON DELETE RESTRICT,
 
     quantity INTEGER NOT NULL
         CHECK (quantity > 0),
@@ -108,22 +99,8 @@ CREATE TABLE order_items (
     unit_price NUMERIC(10, 2) NOT NULL
         CHECK (unit_price > 0),
 
-    CONSTRAINT fk_order_items_order
-        FOREIGN KEY (order_id)
-        REFERENCES orders(order_id)
-        ON DELETE RESTRICT,
-
-    CONSTRAINT fk_order_items_menu_item
-        FOREIGN KEY (menu_item_id)
-        REFERENCES menu_items(menu_item_id)
-        ON DELETE RESTRICT,
-
-    -- Each menu item appears only once per order.
-    -- Multiple quantities are stored in the quantity column.
-    CONSTRAINT unique_order_menu_item
-        UNIQUE (order_id, menu_item_id)
+    UNIQUE (order_id, menu_item_id)
 );
-
 
 -- =========================================================
 -- 5. PAYMENTS
@@ -135,39 +112,30 @@ CREATE TABLE order_items (
 CREATE TABLE payments (
     payment_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    order_id BIGINT NOT NULL,
+    order_id BIGINT NOT NULL
+        REFERENCES orders(order_id)
+        ON DELETE RESTRICT,
 
     amount NUMERIC(10, 2) NOT NULL
         CHECK (amount > 0),
 
     payment_method VARCHAR(30) NOT NULL
-        CHECK (
-            payment_method IN (
-                'cash',
-                'card',
-                'bank_transfer',
-                'mobile_money'
-            )
-        ),
+        CHECK (payment_method IN (
+            'cash',
+            'card',
+            'bank_transfer',
+            'mobile_money'
+        )),
 
     payment_status VARCHAR(20) NOT NULL DEFAULT 'pending'
-        CHECK (
-            payment_status IN (
-                'pending',
-                'completed',
-                'failed'
-            )
-        ),
+        CHECK (payment_status IN (
+            'pending',
+            'completed',
+            'failed'
+        )),
 
-    payment_date TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT fk_payments_order
-        FOREIGN KEY (order_id)
-        REFERENCES orders(order_id)
-        ON DELETE RESTRICT
+    payment_date TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
-
 -- =========================================================
 -- END OF DATABASE SCHEMA
 -- =========================================================
